@@ -8,6 +8,14 @@ const reply = (v: unknown, status = 200) =>
     headers: { "Cache-Control": "private, no-store" },
   });
 const fail = (message: string, status = 400) => reply({ message }, status);
+const unavailable = () =>
+  reply(
+    {
+      message:
+        "Cloudflare D1/R2 bindings are unavailable on this deployment.",
+    },
+    503,
+  );
 async function who() {
   const user = await getChatGPTUser();
   const id =
@@ -19,6 +27,7 @@ async function who() {
   return { id, admin: !!id && id === owner, setup: !!id && !owner };
 }
 export async function GET(req: Request) {
+  if (!env.DB) return unavailable();
   const db = env.DB!,
     query = new URL(req.url).searchParams,
     file = query.get("photo");
@@ -58,6 +67,7 @@ export async function GET(req: Request) {
 const valid = (s: any, n: number) =>
   typeof s === "string" && s.trim().length > 0 && s.length <= n;
 export async function POST(req: Request) {
+  if (!env.DB || !env.BUCKET) return unavailable();
   if (
     req.headers.get("content-type") !== "application/json" ||
     req.headers.get("sec-fetch-site") === "cross-site"
